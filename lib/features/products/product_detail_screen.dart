@@ -79,11 +79,13 @@ class ProductDetailScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  product.description,
-                  style: const TextStyle(color: AppColors.muted, height: 1.4),
-                ),
+                if (product.description.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    product.description,
+                    style: const TextStyle(color: AppColors.muted, height: 1.4),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 InfoRow(label: 'SKU', value: product.sku),
                 InfoRow(label: 'Categoria', value: product.category),
@@ -151,7 +153,7 @@ class ProductDetailScreen extends StatelessWidget {
     if (!confirmed || !context.mounted) return;
     try {
       final messenger = ScaffoldMessenger.of(context);
-      context.read<ErpController>().products.delete(productId);
+      await context.read<ErpController>().products.delete(productId);
       if (!context.mounted) return;
       Navigator.pop(context);
       messenger.showSnackBar(

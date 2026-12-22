@@ -1,37 +1,61 @@
 # DSystem Mobile
 
-Interface ERP complementar para o **DSystem ERP**. Aplicativo Flutter (Material Design 3) com identidade visual em azul-marinho, branco e destaques azuis.
+Cliente Flutter complementar para o **DSystem ERP**. Material Design 3, identidade em azul-marinho, dados em português (pt-BR).
 
-Cadastros e movimentos ficam **no dispositivo** (memória + `shared_preferences`). Não há integração com backend.
+Não há integração com um ERP real nesta versão. A camada HTTP é **simulada** (mock in-process) para o app poder trocar a URL e os recursos quando a API do DSystem existir.
 
-## Telas
+## Arquitetura
 
-- **Login** — e-mail, senha, identificação da empresa e validação de campos
-- **Painel** — indicadores ao vivo (faturamento, vendas, clientes, estoque), gráfico e resumo financeiro
-- **Clientes** — busca por nome/CPF/CNPJ, criar, editar, excluir
-- **Produtos** — busca, preço de venda, estoque, flag de estoque baixo, criar/editar
-- **Vendas** — pedidos com itens, subtotal/total e alteração de status
-- **Financeiro** — a receber, a pagar, atrasados, pendentes e baixa de pagamento
+```
+UI (telas) → Providers (ErpController, SessionController)
+           → Services (regras de negócio)
+           → Repositories (GET/POST/PUT/DELETE JSON)
+           → AppHttpClient (Mock hoje / Live amanhã)
+           → cache local (shared_preferences)
+```
+
+- **Models** — entidades imutáveis (`Customer`, `Product`, `Sale`, `FinancialEntry`)
+- **Repositories** — transporte HTTP + JSON
+- **Services** — validação e regras (estoque, títulos, unicidade)
+- **Providers** — estado, loading, erros
+- **SyncService.pull / push** — gancho único para sincronização futura
+
+Senhas **não** são gravadas. O token fica só em memória e nunca aparece na UI nem em `toString`.
+
+## Mock HTTP vs API real
+
+| Hoje (padrão) | Depois |
+| --- | --- |
+| `ApiConfig.useMock = true` | `useMock = false` |
+| `MockHttpClient` + `MockErpBackend` | `LiveHttpClient` (`package:http`) |
+| Paths `/mock/v1/...` | Paths oficiais do DSystem ERP |
+| `baseUrl = https://erp.invalid/api` (não resolve na internet) | Host real do ERP |
+
+Contrato simulado (não é DSystem ERP):
+
+- `POST /mock/v1/auth/login` · `POST /mock/v1/auth/logout`
+- `GET\|PUT /mock/v1/snapshot`
+- `GET\|POST /mock/v1/customers` · `GET\|PUT\|DELETE /mock/v1/customers/:id`
+- Idem para `products`, `sales`, `finance`
+
+Para ligar o ERP de verdade: ajuste `lib/core/api/api_config.dart` (`useMock`, `baseUrl`) e os paths em `ApiEndpoints`. Telas e services não precisam ser reescritos.
 
 ## Como executar
 
-Requisitos: [Flutter 3.50+](https://docs.flutter.dev/get-started/install) (Dart 3.14+).
+Requisitos: Flutter 3.50+ / Dart 3.14+.
 
 ```bash
+cd /agent/repos/dsystem-mobile
 flutter pub get
 flutter analyze
 flutter test
 flutter run -d chrome
 ```
 
-No Android/iOS:
+Android/iOS: `flutter run`.
 
-```bash
-flutter run
-```
+Login de demonstração: **Preencher dados de demonstração** (e-mail válido, senha com 6+ caracteres e identificação da empresa). Após incluir plugins, reinicie o `flutter run` por completo.
 
-Dados de demonstração na tela de login: use **Preencher dados de demonstração** (qualquer e-mail válido, senha com 6+ caracteres e identificação da empresa também entram).
+## Módulos
 
-## Plataformas geradas
-
-Android, iOS, Web e Linux.
+Painel, Clientes, Produtos, Vendas e Financeiro — CRUD local com a mesma base, indicadores ao vivo, busca, validação e baixa de títulos.

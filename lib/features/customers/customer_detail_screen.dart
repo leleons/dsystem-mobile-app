@@ -199,7 +199,7 @@ class CustomerDetailScreen extends StatelessWidget {
     if (!confirmed || !context.mounted) return;
     try {
       final messenger = ScaffoldMessenger.of(context);
-      erp.customers.delete(customerId);
+      await erp.customers.delete(customerId);
       if (!context.mounted) return;
       Navigator.pop(context);
       messenger.showSnackBar(

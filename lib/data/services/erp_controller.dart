@@ -1,8 +1,9 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/api/http_client.dart';
+import '../../core/errors.dart';
 import '../../core/formatters.dart';
 import '../mock/mock_customers.dart';
 import '../mock/mock_finance.dart';
@@ -10,10 +11,17 @@ import '../mock/mock_products.dart';
 import '../mock/mock_sales.dart';
 import '../models/customer.dart';
 import '../models/dashboard_snapshot.dart';
+import '../models/erp_snapshot.dart';
 import '../models/financial_entry.dart';
 import '../models/product.dart';
 import '../models/sale.dart';
 import '../persistence/local_persistence.dart';
+import '../repositories/customer_repository.dart';
+import '../repositories/finance_repository.dart';
+import '../repositories/product_repository.dart';
+import '../repositories/sale_repository.dart';
+import '../repositories/snapshot_repository.dart';
+import '../sync/sync_service.dart';
 import 'customer_service.dart';
 import 'finance_service.dart';
 import 'product_service.dart';
@@ -21,10 +29,20 @@ import 'sale_service.dart';
 
 class ErpController extends ChangeNotifier {
   ErpController({
+    required AppHttpClient http,
     LocalPersistence? persistence,
     DateTime Function()? clock,
-  }) : persistence = persistence ?? MemoryPersistence(),
+    this.hydrateRemote,
+    this.onUnauthorized,
+  }) : http = http,
+       persistence = persistence ?? MemoryPersistence(),
        clock = clock ?? DateTime.now {
+    customersRepo = CustomerRepository(http);
+    productsRepo = ProductRepository(http);
+    salesRepo = SaleRepository(http);
+    financeRepo = FinanceRepository(http);
+    snapshotRepo = SnapshotRepository(http);
+    sync = SyncService(snapshotRepo);
     customers = CustomerService(this);
     products = ProductService(this);
     sales = SaleService(this);
@@ -33,9 +51,18 @@ class ErpController extends ChangeNotifier {
 
   static const storageKey = 'dsystem.erp.v1';
 
+  final AppHttpClient http;
   final LocalPersistence persistence;
   final DateTime Function() clock;
+  final void Function(ErpSnapshot snapshot)? hydrateRemote;
+  final void Function()? onUnauthorized;
 
+  late final CustomerRepository customersRepo;
+  late final ProductRepository productsRepo;
+  late final SaleRepository salesRepo;
+  late final FinanceRepository financeRepo;
+  late final SnapshotRepository snapshotRepo;
+  late final SyncService sync;
   late final CustomerService customers;
   late final ProductService products;
   late final SaleService sales;
@@ -46,13 +73,24 @@ class ErpController extends ChangeNotifier {
   List<Sale> _sales = [];
   List<FinancialEntry> _finance = [];
   bool _loaded = false;
+  bool _busy = false;
+  String? _error;
 
   List<Customer> get customerList => List.unmodifiable(_customers);
   List<Product> get productList => List.unmodifiable(_products);
   List<Sale> get saleList => List.unmodifiable(_sales);
   List<FinancialEntry> get financeList => List.unmodifiable(_finance);
   bool get isLoaded => _loaded;
+  bool get busy => _busy;
+  String? get error => _error;
   DateTime get now => clock();
+
+  ErpSnapshot get currentSnapshot => ErpSnapshot(
+    customers: customerList,
+    products: productList,
+    sales: saleList,
+    finance: financeList,
+  );
 
   Customer? customerById(String id) {
     for (final customer in _customers) {
@@ -94,74 +132,100 @@ class ErpController extends ChangeNotifier {
       _seed();
     } else {
       try {
-        _fromJson(jsonDecode(raw) as Map<String, dynamic>);
+        applySnapshot(ErpSnapshot.fromJson(jsonDecode(raw) as Map<String, dynamic>));
       } catch (_) {
         _seed();
       }
     }
     finance.refreshOverdueStatuses();
     _recalculateBalances();
+    hydrateRemote?.call(currentSnapshot);
     _loaded = true;
     notifyListeners();
-    await _save();
+    await _saveLocal();
   }
 
   Future<void> resetToSeed() async {
     _seed();
     finance.refreshOverdueStatuses();
     _recalculateBalances();
+    hydrateRemote?.call(currentSnapshot);
     notifyListeners();
-    await _save();
+    await _saveLocal();
+  }
+
+  void applySnapshot(ErpSnapshot snapshot) {
+    _customers = List.of(snapshot.customers);
+    _products = List.of(snapshot.products);
+    _sales = List.of(snapshot.sales);
+    _finance = List.of(snapshot.finance);
   }
 
   void _seed() {
-    _customers = List.of(MockCustomers.all);
-    _products = List.of(MockProducts.all);
-    _sales = List.of(MockSales.all);
-    _finance = List.of(MockFinance.all);
+    applySnapshot(
+      ErpSnapshot(
+        customers: List.of(MockCustomers.all),
+        products: List.of(MockProducts.all),
+        sales: List.of(MockSales.all),
+        finance: List.of(MockFinance.all),
+      ),
+    );
   }
 
-  void commit() {
-    finance.refreshOverdueStatuses();
-    _recalculateBalances();
+  /// GET snapshot from the HTTP layer and refresh the local cache.
+  Future<void> syncWithRemote() async {
+    await mutate(() async {
+      final remote = await sync.pull();
+      applySnapshot(remote);
+      finance.refreshOverdueStatuses();
+      _recalculateBalances();
+      await _saveLocal();
+    });
+  }
+
+  Future<T> mutate<T>(Future<T> Function() action) async {
+    _busy = true;
+    _error = null;
     notifyListeners();
-    unawaited(_save());
+    try {
+      return await action();
+    } on UnauthorizedException {
+      _error = 'Sessão expirada. Entre novamente.';
+      onUnauthorized?.call();
+      rethrow;
+    } on ErpException catch (error) {
+      _error = error.message;
+      rethrow;
+    } catch (error) {
+      _error = 'Não foi possível concluir a operação.';
+      throw ErpException(_error!);
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
   }
 
-  Future<void> _save() async {
-    await persistence.write(storageKey, jsonEncode(_toJson()));
-  }
+  Future<void> saveLocal() => _saveLocal();
 
-  Map<String, dynamic> _toJson() => {
-    'customers': _customers.map((e) => e.toJson()).toList(),
-    'products': _products.map((e) => e.toJson()).toList(),
-    'sales': _sales.map((e) => e.toJson()).toList(),
-    'finance': _finance.map((e) => e.toJson()).toList(),
-  };
-
-  void _fromJson(Map<String, dynamic> json) {
-    _customers = [
-      for (final item in json['customers'] as List)
-        Customer.fromJson(Map<String, dynamic>.from(item as Map)),
-    ];
-    _products = [
-      for (final item in json['products'] as List)
-        Product.fromJson(Map<String, dynamic>.from(item as Map)),
-    ];
-    _sales = [
-      for (final item in json['sales'] as List)
-        Sale.fromJson(Map<String, dynamic>.from(item as Map)),
-    ];
-    _finance = [
-      for (final item in json['finance'] as List)
-        FinancialEntry.fromJson(Map<String, dynamic>.from(item as Map)),
-    ];
+  Future<void> persistCache() async {
+    finishLocalMutation();
+    await _saveLocal();
+    await sync.push(currentSnapshot);
   }
 
   void replaceCustomers(List<Customer> value) => _customers = value;
   void replaceProducts(List<Product> value) => _products = value;
   void replaceSales(List<Sale> value) => _sales = value;
   void replaceFinance(List<FinancialEntry> value) => _finance = value;
+
+  void finishLocalMutation() {
+    finance.refreshOverdueStatuses();
+    _recalculateBalances();
+  }
+
+  Future<void> _saveLocal() async {
+    await persistence.write(storageKey, jsonEncode(currentSnapshot.toJson()));
+  }
 
   void _recalculateBalances() {
     _customers = [

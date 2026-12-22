@@ -78,7 +78,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
       final erp = context.read<ErpController>();
       final limit = Parsers.decimal(_creditLimit.text) ?? 0;
       if (_isEditing) {
-        erp.customers.update(
+        await erp.customers.update(
           widget.customerId!,
           name: _name.text,
           tradeName: _tradeName.text,
@@ -92,7 +92,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
           creditLimit: limit,
         );
       } else {
-        erp.customers.create(
+        await erp.customers.create(
           name: _name.text,
           tradeName: _tradeName.text,
           document: _document.text,
@@ -127,7 +127,11 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
       body: Form(
         key: _formKey,
         autovalidateMode: _autovalidateMode,
-        child: ListView(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             TextFormField(
@@ -248,6 +252,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               child: Text(_isEditing ? 'Salvar alterações' : 'Cadastrar'),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );

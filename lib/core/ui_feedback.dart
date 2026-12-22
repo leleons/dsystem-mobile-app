@@ -4,7 +4,13 @@ import 'errors.dart';
 
 void showErpMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context).hideCurrentSnackBar();
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+      content: Text(message),
+    ),
+  );
 }
 
 void showErpError(BuildContext context, Object error) {

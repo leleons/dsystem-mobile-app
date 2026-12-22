@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/session_controller.dart';
 import '../../core/status_labels.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/ui_feedback.dart';
 import 'login_validators.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.onLogin});
-
-  final void Function({required String email, required String companyId})
-  onLogin;
+  const LoginScreen({super.key});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -24,6 +24,14 @@ class _LoginScreenState extends State<LoginScreen> {
   AutovalidateMode _autovalidateMode = AutovalidateMode.disabled;
 
   @override
+  void initState() {
+    super.initState();
+    final session = context.read<SessionController>();
+    _email.text = session.lastEmail ?? '';
+    _company.text = session.lastCompanyId ?? '';
+  }
+
+  @override
   void dispose() {
     _email.dispose();
     _password.dispose();
@@ -37,9 +45,17 @@ class _LoginScreenState extends State<LoginScreen> {
     if (form == null || !form.validate()) return;
 
     setState(() => _submitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (!mounted) return;
-    widget.onLogin(email: _email.text, companyId: _company.text);
+    try {
+      await context.read<SessionController>().login(
+        email: _email.text,
+        password: _password.text,
+        companyId: _company.text,
+      );
+    } catch (error) {
+      if (mounted) showErpError(context, error);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   void _fillDemo() {
@@ -141,7 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 28),
                       Text(
-                        '${Brand.tagline} · ambiente demonstrativo, sem conexão com o servidor.',
+                        '${Brand.tagline} · HTTP simulado, sem conexão com DSystem ERP.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AppColors.muted,

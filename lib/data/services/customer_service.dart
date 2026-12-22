@@ -25,7 +25,7 @@ class CustomerService {
     }).toList();
   }
 
-  Customer create({
+  Future<Customer> create({
     required String name,
     required String tradeName,
     required String document,
@@ -37,38 +37,41 @@ class CustomerService {
     required CustomerStatus status,
     required double creditLimit,
   }) {
-    _assertValid(
-      name: name,
-      tradeName: tradeName,
-      document: document,
-      email: email,
-      phone: phone,
-      city: city,
-      state: state,
-      creditLimit: creditLimit,
-    );
-    _assertUniqueDocument(document);
-    final customer = Customer(
-      id: _erp.nextId('c'),
-      name: name.trim(),
-      tradeName: tradeName.trim(),
-      document: document.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      city: city.trim(),
-      state: state.trim().toUpperCase(),
-      segment: segment.trim().isEmpty ? 'Geral' : segment.trim(),
-      status: status,
-      creditLimit: creditLimit,
-      openBalance: 0,
-      since: _erp.now,
-    );
-    _erp.replaceCustomers([..._erp.customerList, customer]);
-    _erp.commit();
-    return customer;
+    return _erp.mutate(() async {
+      _assertValid(
+        name: name,
+        tradeName: tradeName,
+        document: document,
+        email: email,
+        phone: phone,
+        city: city,
+        state: state,
+        creditLimit: creditLimit,
+      );
+      _assertUniqueDocument(document);
+      final customer = Customer(
+        id: _erp.nextId('c'),
+        name: name.trim(),
+        tradeName: tradeName.trim(),
+        document: document.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        city: city.trim(),
+        state: state.trim().toUpperCase(),
+        segment: segment.trim().isEmpty ? 'Geral' : segment.trim(),
+        status: status,
+        creditLimit: creditLimit,
+        openBalance: 0,
+        since: _erp.now,
+      );
+      final created = await _erp.customersRepo.create(customer);
+      _erp.replaceCustomers([..._erp.customerList, created]);
+      await _erp.persistCache();
+      return created;
+    });
   }
 
-  Customer update(
+  Future<Customer> update(
     String id, {
     required String name,
     required String tradeName,
@@ -81,56 +84,62 @@ class CustomerService {
     required CustomerStatus status,
     required double creditLimit,
   }) {
-    final current = _erp.customerById(id);
-    if (current == null) throw ErpException('Cliente não encontrado.');
-    _assertValid(
-      name: name,
-      tradeName: tradeName,
-      document: document,
-      email: email,
-      phone: phone,
-      city: city,
-      state: state,
-      creditLimit: creditLimit,
-    );
-    _assertUniqueDocument(document, ignoreId: id);
-    final updated = current.copyWith(
-      name: name.trim(),
-      tradeName: tradeName.trim(),
-      document: document.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      city: city.trim(),
-      state: state.trim().toUpperCase(),
-      segment: segment.trim().isEmpty ? 'Geral' : segment.trim(),
-      status: status,
-      creditLimit: creditLimit,
-    );
-    _erp.replaceCustomers([
-      for (final customer in _erp.customerList)
-        if (customer.id == id) updated else customer,
-    ]);
-    _erp.commit();
-    return updated;
+    return _erp.mutate(() async {
+      final current = _erp.customerById(id);
+      if (current == null) throw ErpException('Cliente não encontrado.');
+      _assertValid(
+        name: name,
+        tradeName: tradeName,
+        document: document,
+        email: email,
+        phone: phone,
+        city: city,
+        state: state,
+        creditLimit: creditLimit,
+      );
+      _assertUniqueDocument(document, ignoreId: id);
+      final updated = current.copyWith(
+        name: name.trim(),
+        tradeName: tradeName.trim(),
+        document: document.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        city: city.trim(),
+        state: state.trim().toUpperCase(),
+        segment: segment.trim().isEmpty ? 'Geral' : segment.trim(),
+        status: status,
+        creditLimit: creditLimit,
+      );
+      final saved = await _erp.customersRepo.update(updated);
+      _erp.replaceCustomers([
+        for (final customer in _erp.customerList)
+          if (customer.id == id) saved else customer,
+      ]);
+      await _erp.persistCache();
+      return saved;
+    });
   }
 
-  void delete(String id) {
-    final current = _erp.customerById(id);
-    if (current == null) throw ErpException('Cliente não encontrado.');
-    final hasSales = _erp.saleList.any(
-      (sale) =>
-          sale.customerId == id && sale.status != SaleStatus.cancelled,
-    );
-    if (hasSales) {
-      throw ErpException(
-        'Não é possível excluir cliente com pedidos ativos.',
+  Future<void> delete(String id) {
+    return _erp.mutate(() async {
+      final current = _erp.customerById(id);
+      if (current == null) throw ErpException('Cliente não encontrado.');
+      final hasSales = _erp.saleList.any(
+        (sale) =>
+            sale.customerId == id && sale.status != SaleStatus.cancelled,
       );
-    }
-    _erp.replaceCustomers([
-      for (final customer in _erp.customerList)
-        if (customer.id != id) customer,
-    ]);
-    _erp.commit();
+      if (hasSales) {
+        throw ErpException(
+          'Não é possível excluir cliente com pedidos ativos.',
+        );
+      }
+      await _erp.customersRepo.delete(id);
+      _erp.replaceCustomers([
+        for (final customer in _erp.customerList)
+          if (customer.id != id) customer,
+      ]);
+      await _erp.persistCache();
+    });
   }
 
   void _assertValid({

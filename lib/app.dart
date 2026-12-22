@@ -23,10 +23,15 @@ class DSystemApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: erp,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<SessionController>.value(
+          value: sessionController,
+        ),
+        ChangeNotifierProvider<ErpController>.value(value: erp),
+      ],
       child: ListenableBuilder(
-        listenable: sessionController,
+        listenable: Listenable.merge([sessionController, erp]),
         builder: (context, _) {
           return MaterialApp(
             title: Brand.product,
@@ -42,9 +47,9 @@ class DSystemApp extends StatelessWidget {
             home: sessionController.isLoggedIn
                 ? MainShell(
                     session: sessionController.session!,
-                    onLogout: sessionController.logout,
+                    onLogout: () => sessionController.logout(),
                   )
-                : LoginScreen(onLogin: sessionController.login),
+                : const LoginScreen(),
           );
         },
       ),

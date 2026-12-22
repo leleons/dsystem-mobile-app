@@ -1,5 +1,6 @@
 import '../../core/errors.dart';
 import '../models/financial_entry.dart';
+import '../models/product.dart';
 import '../models/sale.dart';
 import 'erp_controller.dart';
 
@@ -36,95 +37,101 @@ class SaleService {
     }).toList();
   }
 
-  Sale create({
+  Future<Sale> create({
     required String customerId,
     required String paymentMethod,
     required List<SaleDraftItem> items,
     String? notes,
     SaleStatus status = SaleStatus.pending,
   }) {
-    final customer = _erp.customerById(customerId);
-    if (customer == null) throw ErpException('Selecione um cliente válido.');
-    if (paymentMethod.trim().isEmpty) {
-      throw ErpException('Informe a forma de pagamento.');
-    }
-    if (items.isEmpty) throw ErpException('Adicione pelo menos um produto.');
-    if (status == SaleStatus.cancelled) {
-      throw ErpException('Um pedido novo não pode nascer cancelado.');
-    }
-
-    final saleItems = <SaleItem>[];
-    final stockChanges = <String, int>{};
-
-    for (final draft in items) {
-      if (draft.quantity < 1) {
-        throw ErpException('Quantidade deve ser pelo menos 1.');
+    return _erp.mutate(() async {
+      final customer = _erp.customerById(customerId);
+      if (customer == null) throw ErpException('Selecione um cliente válido.');
+      if (paymentMethod.trim().isEmpty) {
+        throw ErpException('Informe a forma de pagamento.');
       }
-      final product = _erp.productById(draft.productId);
-      if (product == null) {
-        throw ErpException('Produto não encontrado no pedido.');
+      if (items.isEmpty) throw ErpException('Adicione pelo menos um produto.');
+      if (status == SaleStatus.cancelled) {
+        throw ErpException('Um pedido novo não pode nascer cancelado.');
       }
-      final already = stockChanges[product.id] ?? 0;
-      final needed = already + draft.quantity;
-      if (product.stock < needed) {
-        throw ErpException(
-          'Estoque insuficiente para ${product.name} (disponível: ${product.stock}).',
+
+      final saleItems = <SaleItem>[];
+      final stockChanges = <String, int>{};
+
+      for (final draft in items) {
+        if (draft.quantity < 1) {
+          throw ErpException('Quantidade deve ser pelo menos 1.');
+        }
+        final product = _erp.productById(draft.productId);
+        if (product == null) {
+          throw ErpException('Produto não encontrado no pedido.');
+        }
+        final already = stockChanges[product.id] ?? 0;
+        final needed = already + draft.quantity;
+        if (product.stock < needed) {
+          throw ErpException(
+            'Estoque insuficiente para ${product.name} (disponível: ${product.stock}).',
+          );
+        }
+        stockChanges[product.id] = needed;
+        saleItems.add(
+          SaleItem(
+            productId: product.id,
+            productName: product.name,
+            quantity: draft.quantity,
+            unitPrice: product.price,
+          ),
         );
       }
-      stockChanges[product.id] = needed;
-      saleItems.add(
-        SaleItem(
-          productId: product.id,
-          productName: product.name,
-          quantity: draft.quantity,
-          unitPrice: product.price,
-        ),
+
+      final sale = Sale(
+        id: _erp.nextId('s'),
+        number: _nextNumber(),
+        customerId: customer.id,
+        customerName: customer.name,
+        date: _erp.now,
+        status: status,
+        paymentMethod: paymentMethod.trim(),
+        items: saleItems,
+        notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
       );
-    }
 
-    final sale = Sale(
-      id: _erp.nextId('s'),
-      number: _nextNumber(),
-      customerId: customer.id,
-      customerName: customer.name,
-      date: _erp.now,
-      status: status,
-      paymentMethod: paymentMethod.trim(),
-      items: saleItems,
-      notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
-    );
-
-    _applyStockDelta(stockChanges, increase: false);
-    _erp.replaceSales([sale, ..._erp.saleList]);
-    if (status == SaleStatus.billed || status == SaleStatus.delivered) {
-      _ensureReceivable(sale);
-    }
-    _erp.commit();
-    return sale;
+      final created = await _erp.salesRepo.create(sale);
+      await _applyStockDelta(stockChanges, increase: false);
+      _erp.replaceSales([created, ..._erp.saleList]);
+      if (status == SaleStatus.billed || status == SaleStatus.delivered) {
+        await _ensureReceivable(created);
+      }
+      await _erp.persistCache();
+      return created;
+    });
   }
 
-  Sale updateStatus(String id, SaleStatus status) {
-    final current = _erp.saleById(id);
-    if (current == null) throw ErpException('Pedido não encontrado.');
-    if (current.status == status) return current;
-    if (current.status == SaleStatus.cancelled) {
-      throw ErpException('Pedido cancelado não pode mudar de status.');
-    }
+  Future<Sale> updateStatus(String id, SaleStatus status) {
+    return _erp.mutate(() async {
+      final current = _erp.saleById(id);
+      if (current == null) throw ErpException('Pedido não encontrado.');
+      if (current.status == status) return current;
+      if (current.status == SaleStatus.cancelled) {
+        throw ErpException('Pedido cancelado não pode mudar de status.');
+      }
 
-    if (status == SaleStatus.cancelled) {
-      _restoreStock(current);
-      _cancelReceivable(current.id);
-    } else if (status == SaleStatus.billed || status == SaleStatus.delivered) {
-      _ensureReceivable(current.copyWith(status: status));
-    }
+      if (status == SaleStatus.cancelled) {
+        await _restoreStock(current);
+        await _cancelReceivable(current.id);
+      } else if (status == SaleStatus.billed || status == SaleStatus.delivered) {
+        await _ensureReceivable(current.copyWith(status: status));
+      }
 
-    final updated = current.copyWith(status: status);
-    _erp.replaceSales([
-      for (final sale in _erp.saleList)
-        if (sale.id == id) updated else sale,
-    ]);
-    _erp.commit();
-    return updated;
+      final updated = current.copyWith(status: status);
+      final saved = await _erp.salesRepo.update(updated);
+      _erp.replaceSales([
+        for (final sale in _erp.saleList)
+          if (sale.id == id) saved else sale,
+      ]);
+      await _erp.persistCache();
+      return saved;
+    });
   }
 
   String _nextNumber() {
@@ -139,29 +146,35 @@ class SaleService {
     return '$prefix${(max + 1).toString().padLeft(4, '0')}';
   }
 
-  void _applyStockDelta(Map<String, int> quantities, {required bool increase}) {
-    _erp.replaceProducts([
-      for (final product in _erp.productList)
-        if (quantities.containsKey(product.id))
-          product.copyWith(
-            stock: increase
-                ? product.stock + quantities[product.id]!
-                : product.stock - quantities[product.id]!,
-          )
-        else
-          product,
-    ]);
+  Future<void> _applyStockDelta(
+    Map<String, int> quantities, {
+    required bool increase,
+  }) async {
+    final next = <Product>[];
+    for (final product in _erp.productList) {
+      if (!quantities.containsKey(product.id)) {
+        next.add(product);
+        continue;
+      }
+      final updated = product.copyWith(
+        stock: increase
+            ? product.stock + quantities[product.id]!
+            : product.stock - quantities[product.id]!,
+      );
+      next.add(await _erp.productsRepo.update(updated));
+    }
+    _erp.replaceProducts(next);
   }
 
-  void _restoreStock(Sale sale) {
+  Future<void> _restoreStock(Sale sale) async {
     final qty = <String, int>{};
     for (final item in sale.items) {
       qty[item.productId] = (qty[item.productId] ?? 0) + item.quantity;
     }
-    _applyStockDelta(qty, increase: true);
+    await _applyStockDelta(qty, increase: true);
   }
 
-  void _ensureReceivable(Sale sale) {
+  Future<void> _ensureReceivable(Sale sale) async {
     final exists = _erp.financeList.any((entry) => entry.saleId == sale.id);
     if (exists) return;
     final due = sale.date.add(const Duration(days: 28));
@@ -178,10 +191,15 @@ class SaleService {
       customerId: sale.customerId,
       saleId: sale.id,
     );
-    _erp.replaceFinance([entry, ..._erp.financeList]);
+    final created = await _erp.financeRepo.create(entry);
+    _erp.replaceFinance([created, ..._erp.financeList]);
   }
 
-  void _cancelReceivable(String saleId) {
+  Future<void> _cancelReceivable(String saleId) async {
+    final removed = _erp.financeList.where((entry) => entry.saleId == saleId);
+    for (final entry in removed) {
+      await _erp.financeRepo.delete(entry.id);
+    }
     _erp.replaceFinance([
       for (final entry in _erp.financeList)
         if (entry.saleId != saleId) entry,

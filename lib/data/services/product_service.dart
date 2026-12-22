@@ -28,7 +28,7 @@ class ProductService {
     return values.toList()..sort();
   }
 
-  Product create({
+  Future<Product> create({
     required String sku,
     required String name,
     required String category,
@@ -40,36 +40,39 @@ class ProductService {
     required String supplier,
     required String description,
   }) {
-    _assertValid(
-      sku: sku,
-      name: name,
-      category: category,
-      unit: unit,
-      price: price,
-      cost: cost,
-      stock: stock,
-      minStock: minStock,
-    );
-    _assertUniqueSku(sku);
-    final product = Product(
-      id: _erp.nextId('p'),
-      sku: sku.trim().toUpperCase(),
-      name: name.trim(),
-      category: category.trim(),
-      unit: unit.trim().toUpperCase(),
-      price: price,
-      cost: cost,
-      stock: stock,
-      minStock: minStock,
-      supplier: supplier.trim(),
-      description: description.trim(),
-    );
-    _erp.replaceProducts([..._erp.productList, product]);
-    _erp.commit();
-    return product;
+    return _erp.mutate(() async {
+      _assertValid(
+        sku: sku,
+        name: name,
+        category: category,
+        unit: unit,
+        price: price,
+        cost: cost,
+        stock: stock,
+        minStock: minStock,
+      );
+      _assertUniqueSku(sku);
+      final product = Product(
+        id: _erp.nextId('p'),
+        sku: sku.trim().toUpperCase(),
+        name: name.trim(),
+        category: category.trim(),
+        unit: unit.trim().toUpperCase(),
+        price: price,
+        cost: cost,
+        stock: stock,
+        minStock: minStock,
+        supplier: supplier.trim(),
+        description: description.trim(),
+      );
+      final created = await _erp.productsRepo.create(product);
+      _erp.replaceProducts([..._erp.productList, created]);
+      await _erp.persistCache();
+      return created;
+    });
   }
 
-  Product update(
+  Future<Product> update(
     String id, {
     required String sku,
     required String name,
@@ -82,68 +85,63 @@ class ProductService {
     required String supplier,
     required String description,
   }) {
-    final current = _erp.productById(id);
-    if (current == null) throw ErpException('Produto não encontrado.');
-    _assertValid(
-      sku: sku,
-      name: name,
-      category: category,
-      unit: unit,
-      price: price,
-      cost: cost,
-      stock: stock,
-      minStock: minStock,
-    );
-    _assertUniqueSku(sku, ignoreId: id);
-    final updated = current.copyWith(
-      sku: sku.trim().toUpperCase(),
-      name: name.trim(),
-      category: category.trim(),
-      unit: unit.trim().toUpperCase(),
-      price: price,
-      cost: cost,
-      stock: stock,
-      minStock: minStock,
-      supplier: supplier.trim(),
-      description: description.trim(),
-    );
-    _erp.replaceProducts([
-      for (final product in _erp.productList)
-        if (product.id == id) updated else product,
-    ]);
-    _erp.commit();
-    return updated;
-  }
-
-  void adjustStock(String id, int stock) {
-    final current = _erp.productById(id);
-    if (current == null) throw ErpException('Produto não encontrado.');
-    if (stock < 0) throw ErpException('Estoque não pode ser negativo.');
-    _erp.replaceProducts([
-      for (final product in _erp.productList)
-        if (product.id == id) product.copyWith(stock: stock) else product,
-    ]);
-    _erp.commit();
-  }
-
-  void delete(String id) {
-    final current = _erp.productById(id);
-    if (current == null) throw ErpException('Produto não encontrado.');
-    final used = _erp.saleList.any(
-      (sale) =>
-          sale.status != SaleStatus.cancelled &&
-          sale.items.any((item) => item.productId == id),
-    );
-    if (used) {
-      throw ErpException(
-        'Não é possível excluir produto usado em pedidos ativos.',
+    return _erp.mutate(() async {
+      final current = _erp.productById(id);
+      if (current == null) throw ErpException('Produto não encontrado.');
+      _assertValid(
+        sku: sku,
+        name: name,
+        category: category,
+        unit: unit,
+        price: price,
+        cost: cost,
+        stock: stock,
+        minStock: minStock,
       );
-    }
-    _erp.replaceProducts([
-      for (final product in _erp.productList)
-        if (product.id != id) product,
-    ]);
-    _erp.commit();
+      _assertUniqueSku(sku, ignoreId: id);
+      final updated = current.copyWith(
+        sku: sku.trim().toUpperCase(),
+        name: name.trim(),
+        category: category.trim(),
+        unit: unit.trim().toUpperCase(),
+        price: price,
+        cost: cost,
+        stock: stock,
+        minStock: minStock,
+        supplier: supplier.trim(),
+        description: description.trim(),
+      );
+      final saved = await _erp.productsRepo.update(updated);
+      _erp.replaceProducts([
+        for (final product in _erp.productList)
+          if (product.id == id) saved else product,
+      ]);
+      await _erp.persistCache();
+      return saved;
+    });
+  }
+
+  Future<void> delete(String id) {
+    return _erp.mutate(() async {
+      final current = _erp.productById(id);
+      if (current == null) throw ErpException('Produto não encontrado.');
+      final used = _erp.saleList.any(
+        (sale) =>
+            sale.status != SaleStatus.cancelled &&
+            sale.items.any((item) => item.productId == id),
+      );
+      if (used) {
+        throw ErpException(
+          'Não é possível excluir produto usado em pedidos ativos.',
+        );
+      }
+      await _erp.productsRepo.delete(id);
+      _erp.replaceProducts([
+        for (final product in _erp.productList)
+          if (product.id != id) product,
+      ]);
+      await _erp.persistCache();
+    });
   }
 
   void _assertValid({

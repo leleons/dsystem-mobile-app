@@ -23,22 +23,25 @@ class FinanceService {
     }).toList();
   }
 
-  FinancialEntry recordPayment(String id, {DateTime? paidAt}) {
-    final current = _erp.financeById(id);
-    if (current == null) throw ErpException('Título não encontrado.');
-    if (current.status == FinanceStatus.paid) {
-      throw ErpException('Este título já está pago.');
-    }
-    final updated = current.copyWith(
-      status: FinanceStatus.paid,
-      paidAt: paidAt ?? _erp.now,
-    );
-    _erp.replaceFinance([
-      for (final entry in _erp.financeList)
-        if (entry.id == id) updated else entry,
-    ]);
-    _erp.commit();
-    return updated;
+  Future<FinancialEntry> recordPayment(String id, {DateTime? paidAt}) {
+    return _erp.mutate(() async {
+      final current = _erp.financeById(id);
+      if (current == null) throw ErpException('Título não encontrado.');
+      if (current.status == FinanceStatus.paid) {
+        throw ErpException('Este título já está pago.');
+      }
+      final updated = current.copyWith(
+        status: FinanceStatus.paid,
+        paidAt: paidAt ?? _erp.now,
+      );
+      final saved = await _erp.financeRepo.update(updated);
+      _erp.replaceFinance([
+        for (final entry in _erp.financeList)
+          if (entry.id == id) saved else entry,
+      ]);
+      await _erp.persistCache();
+      return saved;
+    });
   }
 
   void refreshOverdueStatuses() {

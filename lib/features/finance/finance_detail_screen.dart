@@ -98,7 +98,7 @@ class FinanceDetailScreen extends StatelessWidget {
     );
     if (!confirmed || !context.mounted) return;
     try {
-      context.read<ErpController>().finance.recordPayment(entryId);
+      await context.read<ErpController>().finance.recordPayment(entryId);
       if (context.mounted) {
         showErpMessage(context, 'Pagamento registrado.');
       }

@@ -137,7 +137,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
     }
     setState(() => _saving = true);
     try {
-      context.read<ErpController>().sales.create(
+      await context.read<ErpController>().sales.create(
         customerId: _customerId!,
         paymentMethod: _paymentMethod,
         items: List.of(_items),
@@ -166,7 +166,11 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
       body: Form(
         key: _formKey,
         autovalidateMode: _autovalidateMode,
-        child: ListView(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             DropdownButtonFormField<String>(
@@ -279,6 +283,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
               child: const Text('Registrar pedido'),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );

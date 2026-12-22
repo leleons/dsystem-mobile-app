@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/session.dart';
 import '../../core/theme/app_colors.dart';
+import '../../data/services/erp_controller.dart';
 import '../customers/customer_form_screen.dart';
 import '../customers/customers_screen.dart';
 import '../dashboard/dashboard_screen.dart';
@@ -19,7 +21,7 @@ class MainShell extends StatefulWidget {
   });
 
   final Session session;
-  final VoidCallback onLogout;
+  final Future<void> Function() onLogout;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -27,6 +29,18 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  bool _synced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_synced) return;
+    _synced = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ErpController>().syncWithRemote();
+    });
+  }
 
   static const _titles = [
     'Painel',
@@ -38,6 +52,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final erp = context.watch<ErpController>();
     final pages = [
       DashboardScreen(session: widget.session),
       const CustomersScreen(),
@@ -70,7 +85,34 @@ class _MainShellState extends State<MainShell> {
           ),
         ],
       ),
-      body: IndexedStack(index: _index, children: pages),
+      body: Column(
+        children: [
+          if (erp.busy) const LinearProgressIndicator(minHeight: 2),
+          if (erp.error != null)
+            Material(
+              color: AppColors.danger.withValues(alpha: 0.16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        erp.error!,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(child: IndexedStack(index: _index, children: pages)),
+        ],
+      ),
       floatingActionButton: switch (_index) {
         1 => FloatingActionButton(
           tooltip: 'Novo cliente',
@@ -153,6 +195,6 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
     );
-    if (confirmed == true) widget.onLogout();
+    if (confirmed == true) await widget.onLogout();
   }
 }

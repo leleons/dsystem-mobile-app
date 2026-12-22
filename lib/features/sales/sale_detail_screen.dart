@@ -112,7 +112,7 @@ class SaleDetailScreen extends StatelessWidget {
 
   Future<void> _changeStatus(BuildContext context, SaleStatus status) async {
     try {
-      context.read<ErpController>().sales.updateStatus(saleId, status);
+      await context.read<ErpController>().sales.updateStatus(saleId, status);
       if (context.mounted) {
         showErpMessage(
           context,

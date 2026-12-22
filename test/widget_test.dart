@@ -1,18 +1,22 @@
 import 'package:dsystem_mobile/app.dart';
-import 'package:dsystem_mobile/core/session_controller.dart';
-import 'package:dsystem_mobile/data/persistence/local_persistence.dart';
-import 'package:dsystem_mobile/data/services/erp_controller.dart';
+import 'package:dsystem_mobile/app_container.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<ErpController> testErp() async {
-  final controller = ErpController(
-    persistence: MemoryPersistence(),
+Future<AppContainer> testApp({bool loggedIn = false}) async {
+  final app = AppContainer.testing(
     clock: () => DateTime(2026, 12, 22, 10),
   );
-  await controller.load();
-  return controller;
+  await app.erp.load();
+  if (loggedIn) {
+    await app.session.login(
+      email: 'gerente@alfacomercial.com.br',
+      password: 'demo123',
+      companyId: 'ALFA',
+    );
+  }
+  return app;
 }
 
 void main() {
@@ -21,11 +25,9 @@ void main() {
   });
 
   testWidgets('login validates required fields', (tester) async {
+    final app = await testApp();
     await tester.pumpWidget(
-      DSystemApp(
-        sessionController: SessionController(),
-        erp: await testErp(),
-      ),
+      DSystemApp(sessionController: app.session, erp: app.erp),
     );
 
     await tester.tap(find.text('Entrar'));
@@ -45,18 +47,15 @@ void main() {
   });
 
   testWidgets('demo login reaches dashboard', (tester) async {
+    final app = await testApp();
     await tester.pumpWidget(
-      DSystemApp(
-        sessionController: SessionController(),
-        erp: await testErp(),
-      ),
+      DSystemApp(sessionController: app.session, erp: app.erp),
     );
 
     await tester.tap(find.text('Preencher dados de demonstração'));
     await tester.pump();
     await tester.tap(find.text('Entrar'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
     expect(find.text('Painel'), findsWidgets);
@@ -67,15 +66,20 @@ void main() {
     expect(find.text('Financeiro'), findsWidgets);
   });
 
-  testWidgets('bottom navigation opens clientes', (tester) async {
-    final session = SessionController();
-    session.login(
-      email: 'gerente@alfacomercial.com.br',
-      companyId: 'ALFA',
-    );
-
+  testWidgets('unauthenticated session stays on login', (tester) async {
+    final app = await testApp();
     await tester.pumpWidget(
-      DSystemApp(sessionController: session, erp: await testErp()),
+      DSystemApp(sessionController: app.session, erp: app.erp),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Entrar'), findsOneWidget);
+    expect(find.text('Faturamento do mês'), findsNothing);
+  });
+
+  testWidgets('bottom navigation opens clientes', (tester) async {
+    final app = await testApp(loggedIn: true);
+    await tester.pumpWidget(
+      DSystemApp(sessionController: app.session, erp: app.erp),
     );
     await tester.pumpAndSettle();
 
@@ -87,14 +91,9 @@ void main() {
   });
 
   testWidgets('tabs show catalog, sales and finance data', (tester) async {
-    final session = SessionController();
-    session.login(
-      email: 'gerente@alfacomercial.com.br',
-      companyId: 'ALFA',
-    );
-
+    final app = await testApp(loggedIn: true);
     await tester.pumpWidget(
-      DSystemApp(sessionController: session, erp: await testErp()),
+      DSystemApp(sessionController: app.session, erp: app.erp),
     );
     await tester.pumpAndSettle();
 
@@ -114,15 +113,10 @@ void main() {
   });
 
   testWidgets('creates a customer from the form', (tester) async {
-    final session = SessionController();
-    session.login(
-      email: 'gerente@alfacomercial.com.br',
-      companyId: 'ALFA',
-    );
-    final erp = await testErp();
+    final app = await testApp(loggedIn: true);
 
     await tester.pumpWidget(
-      DSystemApp(sessionController: session, erp: erp),
+      DSystemApp(sessionController: app.session, erp: app.erp),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clientes').last);
@@ -157,14 +151,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      erp.customerList.any((customer) => customer.tradeName == 'Nova Ind'),
+      app.erp.customerList.any((customer) => customer.tradeName == 'Nova Ind'),
       isTrue,
     );
 
-    await tester.enterText(
-      find.byType(TextField).first,
-      '39053344705',
-    );
+    await tester.enterText(find.byType(TextField).first, '39053344705');
     await tester.pumpAndSettle();
     expect(find.text('Nova Ind'), findsOneWidget);
   });

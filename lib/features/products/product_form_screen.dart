@@ -80,7 +80,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       final stock = Parsers.integer(_stock.text) ?? 0;
       final minStock = Parsers.integer(_minStock.text) ?? 0;
       if (_isEditing) {
-        erp.products.update(
+        await erp.products.update(
           widget.productId!,
           sku: _sku.text,
           name: _name.text,
@@ -94,7 +94,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           description: _description.text,
         );
       } else {
-        erp.products.create(
+        await erp.products.create(
           sku: _sku.text,
           name: _name.text,
           category: _category.text,
@@ -129,7 +129,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       body: Form(
         key: _formKey,
         autovalidateMode: _autovalidateMode,
-        child: ListView(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             TextFormField(
@@ -225,6 +229,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               child: Text(_isEditing ? 'Salvar alterações' : 'Cadastrar'),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );
