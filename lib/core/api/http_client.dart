@@ -9,8 +9,7 @@ class ApiResponse {
   bool get isOk => statusCode >= 200 && statusCode < 300;
 }
 
-/// App-facing HTTP port. [MockHttpClient] is the default; [LiveHttpClient]
-/// is the swap-in for a future DSystem ERP host.
+/// Cliente HTTP do app. Hoje é [MockHttpClient]; [LiveHttpClient] entra depois.
 abstract class AppHttpClient {
   Future<ApiResponse> get(String path);
   Future<ApiResponse> post(String path, {Object? body});

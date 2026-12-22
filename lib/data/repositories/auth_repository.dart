@@ -55,7 +55,7 @@ class AuthRepository {
         throwIfNotOk(response);
       }
     } on UnauthorizedException {
-      // already signed out
+      // já estava deslogado
     }
   }
 }

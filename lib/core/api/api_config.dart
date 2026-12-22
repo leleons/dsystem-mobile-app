@@ -1,10 +1,4 @@
-/// Transport settings for the complementary ERP client.
-///
-/// **Mock vs future DSystem ERP**
-/// The paths in [ApiEndpoints] are a *local simulated contract*. They are not
-/// DSystem ERP URLs and must not be treated as a real integration. When the
-/// ERP API exists, set [useMock] to `false`, point [baseUrl] at the real host,
-/// and remap [ApiEndpoints] to the official resources — no UI rewrite required.
+/// Config HTTP. Com [useMock] o app usa o backend em memória.
 class ApiConfig {
   const ApiConfig({
     this.useMock = true,
@@ -12,19 +6,19 @@ class ApiConfig {
     this.latency = const Duration(milliseconds: 160),
   });
 
-  /// Default: in-process mock HTTP. Flip to `false` only with a real base URL.
+  /// `true` = mock local. Só desliga com URL real.
   final bool useMock;
 
-  /// Placeholder host (`erp.invalid`) so the live client cannot hit a real ERP.
+  /// Host do ERP. `erp.invalid` não resolve de propósito.
   final String baseUrl;
 
-  /// Simulated network delay used only by [MockHttpClient].
+  /// Delay artificial do mock.
   final Duration latency;
 
   static const current = ApiConfig();
 }
 
-/// Simulated REST paths. Replace these 1:1 when wiring DSystem ERP.
+/// Paths do mock. Trocar quando a API do DSystem existir.
 abstract final class ApiEndpoints {
   static const authLogin = '/mock/v1/auth/login';
   static const authLogout = '/mock/v1/auth/logout';

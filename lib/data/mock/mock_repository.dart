@@ -7,7 +7,7 @@ import 'mock_finance.dart';
 import 'mock_products.dart';
 import 'mock_sales.dart';
 
-/// Seed data used on first launch (copied into [ErpController]).
+/// Dados iniciais da primeira execução.
 class MockRepository {
   MockRepository._();
   static final MockRepository instance = MockRepository._();

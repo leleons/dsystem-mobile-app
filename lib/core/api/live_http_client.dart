@@ -8,8 +8,7 @@ import '../errors.dart';
 import 'api_config.dart';
 import 'http_client.dart';
 
-/// Real HTTP adapter. Unused while [ApiConfig.useMock] is true.
-/// Point [ApiConfig.baseUrl] at DSystem ERP and remap [ApiEndpoints] later.
+/// HTTP de verdade. Só entra com `useMock: false`.
 class LiveHttpClient implements AppHttpClient {
   LiveHttpClient({
     required this.config,

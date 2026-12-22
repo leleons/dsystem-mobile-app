@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Visual identity: dark navy, white, blue accents.
+/// Paleta do app (navy / branco / azul).
 abstract final class AppColors {
   static const Color navy = Color(0xFF0B1D36);
   static const Color navyDeep = Color(0xFF071525);

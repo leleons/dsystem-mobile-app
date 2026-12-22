@@ -8,9 +8,7 @@ class SyncResult {
   final bool pushed;
 }
 
-/// Placeholder for a future bidirectional sync with DSystem ERP.
-/// Today it round-trips the mock snapshot so the app has a single hook to
-/// replace later (`pull` / `push`) without touching screens.
+/// Sync com o ERP (pull/push). Hoje só vai e volta no mock.
 class SyncService {
   SyncService(this._repository);
 

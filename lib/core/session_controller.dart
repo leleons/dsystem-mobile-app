@@ -88,7 +88,7 @@ class SessionController extends ChangeNotifier {
     try {
       await auth.logout();
     } catch (_) {
-      // local sign-out always proceeds
+      // logout local segue mesmo se a API falhar
     }
   }
 

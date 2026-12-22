@@ -10,7 +10,7 @@ import '../auth/access_token.dart';
 import 'api_config.dart';
 import 'http_client.dart';
 
-/// In-process stand-in for an ERP HTTP API. Not DSystem ERP.
+/// Backend HTTP em memória. Não é o DSystem ERP.
 class MockErpBackend {
   MockErpBackend({DateTime Function()? clock, Random? random})
     : clock = clock ?? DateTime.now,
@@ -209,7 +209,7 @@ class MockErpBackend {
 
   ApiResponse _login(Object? body) {
     final map = _asMap(body);
-    // Password is read only to validate length, then dropped. Never stored.
+    // senha só pra validar tamanho; não grava
     final email = map['email'] as String? ?? '';
     final password = map['password'] as String? ?? '';
     final companyId = map['companyId'] as String? ?? '';

@@ -2,7 +2,7 @@ import '../../core/api/api_config.dart';
 import '../../core/api/http_client.dart';
 import '../models/erp_snapshot.dart';
 
-/// GET/PUT of the full cache. Used by the future-sync hook.
+/// Snapshot completo (GET/PUT). Usado no sync.
 class SnapshotRepository {
   SnapshotRepository(this._http);
 

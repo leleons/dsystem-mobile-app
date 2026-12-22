@@ -1,7 +1,6 @@
 import 'access_token.dart';
 
-/// In-memory token holder. Tokens are never written to logs, UI, or disk.
-/// Passwords never enter this store.
+/// Token só em memória. Não vai pra disco, log nem UI.
 class TokenStore {
   AccessToken? _token;
 

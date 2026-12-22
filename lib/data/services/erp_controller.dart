@@ -172,7 +172,7 @@ class ErpController extends ChangeNotifier {
     );
   }
 
-  /// GET snapshot from the HTTP layer and refresh the local cache.
+  /// Puxa o snapshot remoto e atualiza o cache.
   Future<void> syncWithRemote() async {
     await mutate(() async {
       final remote = await sync.pull();
