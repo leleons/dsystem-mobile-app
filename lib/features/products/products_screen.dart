@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/theme/app_colors.dart';
@@ -6,8 +7,7 @@ import '../../core/widgets/empty_result.dart';
 import '../../core/widgets/info_row.dart';
 import '../../core/widgets/search_field.dart';
 import '../../core/widgets/status_chip.dart';
-import '../../data/mock/mock_repository.dart';
-import '../../data/models/product.dart';
+import '../../data/services/erp_controller.dart';
 import 'product_detail_screen.dart';
 
 class ProductsScreen extends StatefulWidget {
@@ -21,34 +21,25 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final _search = TextEditingController();
   int _filter = 0;
 
-  late final List<String> _filters = [
-    'Todos',
-    ...{
-      for (final product in MockRepository.instance.products) product.category,
-    },
-  ];
-
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
 
-  List<Product> get _visible {
-    final query = _search.text.trim().toLowerCase();
-    final category = _filter == 0 ? null : _filters[_filter];
-    return MockRepository.instance.products.where((product) {
-      if (category != null && product.category != category) return false;
-      if (query.isEmpty) return true;
-      return product.name.toLowerCase().contains(query) ||
-          product.sku.toLowerCase().contains(query) ||
-          product.supplier.toLowerCase().contains(query);
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final products = _visible;
+    final erp = context.watch<ErpController>();
+    final filters = ['Todos', 'Estoque baixo', ...erp.products.categories];
+    final filter = _filter.clamp(0, filters.length - 1);
+    final lowStockOnly = filter == 1;
+    final category = filter <= 1 ? null : filters[filter];
+    final products = erp.products.search(
+      _search.text,
+      category: category,
+      lowStockOnly: lowStockOnly,
+    );
+
     return Column(
       children: [
         Padding(
@@ -62,8 +53,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
               const SizedBox(height: 12),
               FilterChipBar(
-                labels: _filters,
-                selectedIndex: _filter,
+                labels: filters,
+                selectedIndex: filter,
                 onSelected: (index) => setState(() => _filter = index),
               ),
             ],
@@ -73,7 +64,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           child: products.isEmpty
               ? const EmptyResult(message: 'Nenhum produto encontrado.')
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
                   itemCount: products.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
@@ -122,7 +113,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) =>
-                                  ProductDetailScreen(product: product),
+                                  ProductDetailScreen(productId: product.id),
                             ),
                           );
                         },

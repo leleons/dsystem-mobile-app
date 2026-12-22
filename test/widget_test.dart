@@ -1,7 +1,19 @@
 import 'package:dsystem_mobile/app.dart';
 import 'package:dsystem_mobile/core/session_controller.dart';
+import 'package:dsystem_mobile/data/persistence/local_persistence.dart';
+import 'package:dsystem_mobile/data/services/erp_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+
+Future<ErpController> testErp() async {
+  final controller = ErpController(
+    persistence: MemoryPersistence(),
+    clock: () => DateTime(2026, 12, 22, 10),
+  );
+  await controller.load();
+  return controller;
+}
 
 void main() {
   setUpAll(() async {
@@ -10,7 +22,10 @@ void main() {
 
   testWidgets('login validates required fields', (tester) async {
     await tester.pumpWidget(
-      DSystemApp(sessionController: SessionController()),
+      DSystemApp(
+        sessionController: SessionController(),
+        erp: await testErp(),
+      ),
     );
 
     await tester.tap(find.text('Entrar'));
@@ -31,7 +46,10 @@ void main() {
 
   testWidgets('demo login reaches dashboard', (tester) async {
     await tester.pumpWidget(
-      DSystemApp(sessionController: SessionController()),
+      DSystemApp(
+        sessionController: SessionController(),
+        erp: await testErp(),
+      ),
     );
 
     await tester.tap(find.text('Preencher dados de demonstração'));
@@ -56,7 +74,9 @@ void main() {
       companyId: 'ALFA',
     );
 
-    await tester.pumpWidget(DSystemApp(sessionController: session));
+    await tester.pumpWidget(
+      DSystemApp(sessionController: session, erp: await testErp()),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Clientes').last);
@@ -73,7 +93,9 @@ void main() {
       companyId: 'ALFA',
     );
 
-    await tester.pumpWidget(DSystemApp(sessionController: session));
+    await tester.pumpWidget(
+      DSystemApp(sessionController: session, erp: await testErp()),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Produtos').last);
@@ -88,5 +110,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('A receber'), findsWidgets);
     expect(find.textContaining('NF-e 841'), findsOneWidget);
+    expect(find.text('Pendentes'), findsWidgets);
+  });
+
+  testWidgets('creates a customer from the form', (tester) async {
+    final session = SessionController();
+    session.login(
+      email: 'gerente@alfacomercial.com.br',
+      companyId: 'ALFA',
+    );
+    final erp = await testErp();
+
+    await tester.pumpWidget(
+      DSystemApp(sessionController: session, erp: erp),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clientes').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Novo cliente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Novo cliente'), findsOneWidget);
+
+    Future<void> fill(String label, String value) async {
+      final field = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(TextFormField),
+      );
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.enterText(field, value);
+    }
+
+    await fill('Razão social', 'Nova Industria Ltda');
+    await fill('Nome fantasia', 'Nova Ind');
+    await fill('CPF ou CNPJ', '39053344705');
+    await fill('E-mail', 'contato@novaind.com.br');
+    await fill('Telefone', '11999990000');
+    await fill('Cidade', 'Osasco');
+    await fill('UF', 'SP');
+    await fill('Segmento', 'Indústria');
+    await fill('Limite de crédito', '15000');
+    await tester.ensureVisible(find.text('Cadastrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cadastrar'));
+    await tester.pumpAndSettle();
+
+    expect(
+      erp.customerList.any((customer) => customer.tradeName == 'Nova Ind'),
+      isTrue,
+    );
+
+    await tester.enterText(
+      find.byType(TextField).first,
+      '39053344705',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nova Ind'), findsOneWidget);
   });
 }

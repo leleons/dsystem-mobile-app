@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/session.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/kpi_card.dart';
-import '../../data/mock/mock_repository.dart';
+import '../../data/services/erp_controller.dart';
 import 'widgets/financial_summary_card.dart';
 import 'widgets/low_stock_card.dart';
 import 'widgets/sales_chart.dart';
@@ -16,7 +17,7 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final snapshot = MockRepository.instance.dashboard;
+    final snapshot = context.watch<ErpController>().dashboard;
     final kpis = [
       KpiCard(
         label: 'Faturamento do mês',
@@ -72,7 +73,11 @@ class DashboardScreen extends StatelessWidget {
               const SizedBox(height: 16),
               FinancialSummaryCard(snapshot: snapshot),
               const SizedBox(height: 16),
-              LowStockCard(products: snapshot.lowStock),
+              LowStockCard(
+                products: snapshot.lowStock,
+                totalStock: snapshot.totalStock,
+                inventoryValue: snapshot.inventoryValue,
+              ),
             ],
           ),
         ),

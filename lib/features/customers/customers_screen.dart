@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/status_labels.dart';
@@ -7,8 +8,8 @@ import '../../core/widgets/empty_result.dart';
 import '../../core/widgets/info_row.dart';
 import '../../core/widgets/search_field.dart';
 import '../../core/widgets/status_chip.dart';
-import '../../data/mock/mock_repository.dart';
 import '../../data/models/customer.dart';
+import '../../data/services/erp_controller.dart';
 import 'customer_detail_screen.dart';
 
 class CustomersScreen extends StatefulWidget {
@@ -30,27 +31,18 @@ class _CustomersScreenState extends State<CustomersScreen> {
     super.dispose();
   }
 
-  List<Customer> get _visible {
-    final query = _search.text.trim().toLowerCase();
-    return MockRepository.instance.customers.where((customer) {
-      final matchesFilter = switch (_filter) {
-        1 => customer.status == CustomerStatus.active,
-        2 => customer.status == CustomerStatus.inactive,
-        3 => customer.status == CustomerStatus.blocked,
-        _ => true,
-      };
-      if (!matchesFilter) return false;
-      if (query.isEmpty) return true;
-      return customer.name.toLowerCase().contains(query) ||
-          customer.tradeName.toLowerCase().contains(query) ||
-          customer.document.contains(query) ||
-          customer.city.toLowerCase().contains(query);
-    }).toList();
-  }
+  CustomerStatus? get _statusFilter => switch (_filter) {
+    1 => CustomerStatus.active,
+    2 => CustomerStatus.inactive,
+    3 => CustomerStatus.blocked,
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
-    final customers = _visible;
+    final erp = context.watch<ErpController>();
+    final customers = erp.customers.search(_search.text, status: _statusFilter);
+
     return Column(
       children: [
         Padding(
@@ -59,7 +51,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
             children: [
               SearchField(
                 controller: _search,
-                hintText: 'Buscar nome, CNPJ ou cidade',
+                hintText: 'Buscar nome, CPF ou CNPJ',
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
@@ -75,7 +67,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           child: customers.isEmpty
               ? const EmptyResult(message: 'Nenhum cliente encontrado.')
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
                   itemCount: customers.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
@@ -114,8 +106,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  CustomerDetailScreen(customer: customer),
+                              builder: (_) => CustomerDetailScreen(
+                                customerId: customer.id,
+                              ),
                             ),
                           );
                         },

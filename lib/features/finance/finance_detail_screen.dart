@@ -1,19 +1,30 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/status_labels.dart';
+import '../../core/ui_feedback.dart';
 import '../../core/widgets/ds_card.dart';
 import '../../core/widgets/info_row.dart';
 import '../../core/widgets/status_chip.dart';
 import '../../data/models/financial_entry.dart';
+import '../../data/services/erp_controller.dart';
 
 class FinanceDetailScreen extends StatelessWidget {
-  const FinanceDetailScreen({super.key, required this.entry});
+  const FinanceDetailScreen({super.key, required this.entryId});
 
-  final FinancialEntry entry;
+  final String entryId;
 
   @override
   Widget build(BuildContext context) {
+    final entry = context.watch<ErpController>().financeById(entryId);
+    if (entry == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Título financeiro')),
+        body: const Center(child: Text('Título não encontrado.')),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Título financeiro')),
       body: ListView(
@@ -65,8 +76,34 @@ class FinanceDetailScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (entry.status != FinanceStatus.paid) ...[
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => _pay(context),
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text('Registrar pagamento'),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  Future<void> _pay(BuildContext context) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'Registrar pagamento',
+      message: 'Confirma a baixa deste título no ambiente demonstrativo?',
+      confirmLabel: 'Baixar',
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      context.read<ErpController>().finance.recordPayment(entryId);
+      if (context.mounted) {
+        showErpMessage(context, 'Pagamento registrado.');
+      }
+    } catch (error) {
+      if (context.mounted) showErpError(context, error);
+    }
   }
 }

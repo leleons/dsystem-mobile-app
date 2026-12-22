@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/status_labels.dart';
@@ -7,8 +8,8 @@ import '../../core/widgets/empty_result.dart';
 import '../../core/widgets/info_row.dart';
 import '../../core/widgets/search_field.dart';
 import '../../core/widgets/status_chip.dart';
-import '../../data/mock/mock_repository.dart';
 import '../../data/models/sale.dart';
+import '../../data/services/erp_controller.dart';
 import 'sale_detail_screen.dart';
 
 class SalesScreen extends StatefulWidget {
@@ -36,26 +37,21 @@ class _SalesScreenState extends State<SalesScreen> {
     super.dispose();
   }
 
-  List<Sale> get _visible {
-    final query = _search.text.trim().toLowerCase();
-    return MockRepository.instance.sales.where((sale) {
-      final matchesFilter = switch (_filter) {
-        1 => sale.status == SaleStatus.billed,
-        2 => sale.status == SaleStatus.pending,
-        3 => sale.status == SaleStatus.delivered,
-        4 => sale.status == SaleStatus.cancelled,
-        _ => true,
-      };
-      if (!matchesFilter) return false;
-      if (query.isEmpty) return true;
-      return sale.number.toLowerCase().contains(query) ||
-          sale.customerName.toLowerCase().contains(query);
-    }).toList();
-  }
+  SaleStatus? get _statusFilter => switch (_filter) {
+    1 => SaleStatus.billed,
+    2 => SaleStatus.pending,
+    3 => SaleStatus.delivered,
+    4 => SaleStatus.cancelled,
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
-    final sales = _visible;
+    final sales = context.watch<ErpController>().sales.search(
+      _search.text,
+      status: _statusFilter,
+    );
+
     return Column(
       children: [
         Padding(
@@ -80,7 +76,7 @@ class _SalesScreenState extends State<SalesScreen> {
           child: sales.isEmpty
               ? const EmptyResult(message: 'Nenhuma venda encontrada.')
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
                   itemCount: sales.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
@@ -124,7 +120,7 @@ class _SalesScreenState extends State<SalesScreen> {
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (_) => SaleDetailScreen(sale: sale),
+                              builder: (_) => SaleDetailScreen(saleId: sale.id),
                             ),
                           );
                         },

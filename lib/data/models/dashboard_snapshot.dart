@@ -18,6 +18,9 @@ class DashboardSnapshot {
     required this.receivables,
     required this.payables,
     required this.overdueAmount,
+    required this.pendingAmount,
+    required this.totalStock,
+    required this.inventoryValue,
   });
 
   final double monthlyRevenue;
@@ -29,6 +32,9 @@ class DashboardSnapshot {
   final double receivables;
   final double payables;
   final double overdueAmount;
+  final double pendingAmount;
+  final int totalStock;
+  final double inventoryValue;
 
   double get balance => receivables - payables;
 

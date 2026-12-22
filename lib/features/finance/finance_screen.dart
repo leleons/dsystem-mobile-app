@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/status_labels.dart';
@@ -8,8 +9,8 @@ import '../../core/widgets/empty_result.dart';
 import '../../core/widgets/info_row.dart';
 import '../../core/widgets/search_field.dart';
 import '../../core/widgets/status_chip.dart';
-import '../../data/mock/mock_repository.dart';
 import '../../data/models/financial_entry.dart';
+import '../../data/services/erp_controller.dart';
 import 'finance_detail_screen.dart';
 
 class FinanceScreen extends StatefulWidget {
@@ -37,28 +38,25 @@ class _FinanceScreenState extends State<FinanceScreen> {
     super.dispose();
   }
 
-  List<FinancialEntry> get _visible {
-    final query = _search.text.trim().toLowerCase();
-    return MockRepository.instance.finance.where((entry) {
-      final matchesFilter = switch (_filter) {
-        1 => entry.type == FinanceType.receivable,
-        2 => entry.type == FinanceType.payable,
-        3 => entry.status == FinanceStatus.overdue,
-        4 => entry.status == FinanceStatus.paid,
-        _ => true,
-      };
-      if (!matchesFilter) return false;
-      if (query.isEmpty) return true;
-      return entry.description.toLowerCase().contains(query) ||
-          entry.counterpart.toLowerCase().contains(query) ||
-          entry.document.toLowerCase().contains(query);
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final snapshot = MockRepository.instance.dashboard;
-    final entries = _visible;
+    final erp = context.watch<ErpController>();
+    final snapshot = erp.dashboard;
+    final type = switch (_filter) {
+      1 => FinanceType.receivable,
+      2 => FinanceType.payable,
+      _ => null,
+    };
+    final status = switch (_filter) {
+      3 => FinanceStatus.overdue,
+      4 => FinanceStatus.paid,
+      _ => null,
+    };
+    final entries = erp.finance.search(
+      _search.text,
+      type: type,
+      status: status,
+    );
 
     return Column(
       children: [
@@ -81,6 +79,26 @@ class _FinanceScreenState extends State<FinanceScreen> {
                       label: 'A pagar',
                       value: Formatters.currency(snapshot.payables),
                       color: AppColors.warning,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _MiniKpi(
+                      label: 'Em atraso',
+                      value: Formatters.currency(snapshot.overdueAmount),
+                      color: AppColors.danger,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _MiniKpi(
+                      label: 'Pendentes',
+                      value: Formatters.currency(snapshot.pendingAmount),
+                      color: AppColors.info,
                     ),
                   ),
                 ],
@@ -155,7 +173,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) =>
-                                  FinanceDetailScreen(entry: entry),
+                                  FinanceDetailScreen(entryId: entry.id),
                             ),
                           );
                         },
@@ -187,7 +205,10 @@ class _MiniKpi extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          Text(
+            label,
+            style: const TextStyle(color: AppColors.muted, fontSize: 12),
+          ),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,

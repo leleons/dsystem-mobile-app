@@ -1,28 +1,59 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/status_labels.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/ui_feedback.dart';
 import '../../core/widgets/ds_card.dart';
 import '../../core/widgets/info_row.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/status_chip.dart';
-import '../../data/mock/mock_repository.dart';
-import '../../data/models/customer.dart';
+import '../../data/services/erp_controller.dart';
 import '../sales/sale_detail_screen.dart';
+import 'customer_form_screen.dart';
 
 class CustomerDetailScreen extends StatelessWidget {
-  const CustomerDetailScreen({super.key, required this.customer});
+  const CustomerDetailScreen({super.key, required this.customerId});
 
-  final Customer customer;
+  final String customerId;
 
   @override
   Widget build(BuildContext context) {
-    final sales = MockRepository.instance.salesForCustomer(customer.id);
+    final erp = context.watch<ErpController>();
+    final customer = erp.customerById(customerId);
+    if (customer == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Cliente')),
+        body: const Center(child: Text('Cliente não encontrado.')),
+      );
+    }
+
+    final sales = erp.salesForCustomer(customer.id);
     final available = customer.creditLimit - customer.openBalance;
 
     return Scaffold(
-      appBar: AppBar(title: Text(customer.tradeName)),
+      appBar: AppBar(
+        title: Text(customer.tradeName),
+        actions: [
+          IconButton(
+            tooltip: 'Editar',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CustomerFormScreen(customerId: customer.id),
+                ),
+              );
+            },
+            icon: const Icon(Icons.edit_outlined),
+          ),
+          IconButton(
+            tooltip: 'Excluir',
+            onPressed: () => _delete(context, erp),
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -49,7 +80,7 @@ class CustomerDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 InfoRow(
-                  label: 'CNPJ',
+                  label: 'CPF/CNPJ',
                   value: customer.document,
                   icon: Icons.badge_outlined,
                 ),
@@ -118,7 +149,7 @@ class CustomerDetailScreen extends StatelessWidget {
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => SaleDetailScreen(sale: sale),
+                        builder: (_) => SaleDetailScreen(saleId: sale.id),
                       ),
                     );
                   },
@@ -156,5 +187,26 @@ class CustomerDetailScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _delete(BuildContext context, ErpController erp) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'Excluir cliente',
+      message: 'Esta ação remove o cadastro localmente.',
+      confirmLabel: 'Excluir',
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      final messenger = ScaffoldMessenger.of(context);
+      erp.customers.delete(customerId);
+      if (!context.mounted) return;
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Cliente excluído.')),
+      );
+    } catch (error) {
+      if (context.mounted) showErpError(context, error);
+    }
   }
 }

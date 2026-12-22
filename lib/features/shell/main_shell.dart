@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/session.dart';
 import '../../core/theme/app_colors.dart';
+import '../customers/customer_form_screen.dart';
 import '../customers/customers_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../finance/finance_screen.dart';
+import '../products/product_form_screen.dart';
 import '../products/products_screen.dart';
+import '../sales/sale_form_screen.dart';
 import '../sales/sales_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -68,6 +71,36 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
       body: IndexedStack(index: _index, children: pages),
+      floatingActionButton: switch (_index) {
+        1 => FloatingActionButton(
+          tooltip: 'Novo cliente',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const CustomerFormScreen(),
+            ),
+          ),
+          child: const Icon(Icons.add),
+        ),
+        2 => FloatingActionButton(
+          tooltip: 'Novo produto',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ProductFormScreen(),
+            ),
+          ),
+          child: const Icon(Icons.add),
+        ),
+        3 => FloatingActionButton(
+          tooltip: 'Novo pedido',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const SaleFormScreen(),
+            ),
+          ),
+          child: const Icon(Icons.add),
+        ),
+        _ => null,
+      },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),

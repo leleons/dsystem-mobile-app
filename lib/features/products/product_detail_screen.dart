@@ -1,25 +1,56 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/ui_feedback.dart';
 import '../../core/widgets/ds_card.dart';
 import '../../core/widgets/info_row.dart';
 import '../../core/widgets/status_chip.dart';
-import '../../data/models/product.dart';
+import '../../data/services/erp_controller.dart';
+import 'product_form_screen.dart';
 
 class ProductDetailScreen extends StatelessWidget {
-  const ProductDetailScreen({super.key, required this.product});
+  const ProductDetailScreen({super.key, required this.productId});
 
-  final Product product;
+  final String productId;
 
   @override
   Widget build(BuildContext context) {
+    final product = context.watch<ErpController>().productById(productId);
+    if (product == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Produto')),
+        body: const Center(child: Text('Produto não encontrado.')),
+      );
+    }
+
     final ratio = product.minStock == 0
         ? 1.0
         : (product.stock / (product.minStock * 3)).clamp(0.0, 1.0);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Produto')),
+      appBar: AppBar(
+        title: const Text('Produto'),
+        actions: [
+          IconButton(
+            tooltip: 'Editar',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ProductFormScreen(productId: product.id),
+                ),
+              );
+            },
+            icon: const Icon(Icons.edit_outlined),
+          ),
+          IconButton(
+            tooltip: 'Excluir',
+            onPressed: () => _delete(context),
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -108,5 +139,26 @@ class ProductDetailScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'Excluir produto',
+      message: 'O item será removido do catálogo local.',
+      confirmLabel: 'Excluir',
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      final messenger = ScaffoldMessenger.of(context);
+      context.read<ErpController>().products.delete(productId);
+      if (!context.mounted) return;
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Produto excluído.')),
+      );
+    } catch (error) {
+      if (context.mounted) showErpError(context, error);
+    }
   }
 }

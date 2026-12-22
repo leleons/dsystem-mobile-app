@@ -12,6 +12,8 @@ abstract final class MockFinance {
       dueDate: DateTime(2026, 12, 28),
       category: 'Vendas',
       document: 'BOL-100441',
+      customerId: 'c1',
+      saleId: 's1',
     ),
     FinancialEntry(
       id: 'f2',
@@ -24,6 +26,8 @@ abstract final class MockFinance {
       paidAt: DateTime(2026, 12, 16),
       category: 'Vendas',
       document: 'PIX-99211',
+      customerId: 'c6',
+      saleId: 's2',
     ),
     FinancialEntry(
       id: 'f3',
@@ -35,6 +39,8 @@ abstract final class MockFinance {
       dueDate: DateTime(2027, 1, 2),
       category: 'Vendas',
       document: 'DUP-21001',
+      customerId: 'c10',
+      saleId: 's3',
     ),
     FinancialEntry(
       id: 'f4',
@@ -47,6 +53,8 @@ abstract final class MockFinance {
       paidAt: DateTime(2026, 12, 9),
       category: 'Vendas',
       document: 'CRD-3310',
+      customerId: 'c2',
+      saleId: 's4',
     ),
     FinancialEntry(
       id: 'f5',
@@ -58,6 +66,8 @@ abstract final class MockFinance {
       dueDate: DateTime(2026, 11, 21),
       category: 'Vendas',
       document: 'BOL-100388',
+      customerId: 'c9',
+      saleId: 's7',
     ),
     FinancialEntry(
       id: 'f6',
@@ -126,6 +136,8 @@ abstract final class MockFinance {
       paidAt: DateTime(2026, 12, 3),
       category: 'Vendas',
       document: 'TED-44190',
+      customerId: 'c7',
+      saleId: 's5',
     ),
     FinancialEntry(
       id: 'f12',

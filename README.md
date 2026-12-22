@@ -2,16 +2,16 @@
 
 Interface ERP complementar para o **DSystem ERP**. Aplicativo Flutter (Material Design 3) com identidade visual em azul-marinho, branco e destaques azuis.
 
-Os dados são **fictícios** (somente demonstração). Não há integração com backend.
+Cadastros e movimentos ficam **no dispositivo** (memória + `shared_preferences`). Não há integração com backend.
 
 ## Telas
 
 - **Login** — e-mail, senha, identificação da empresa e validação de campos
-- **Painel** — faturamento do mês, total de vendas, clientes ativos, estoque baixo, gráfico de vendas e resumo financeiro
-- **Clientes** — lista com busca/filtros e detalhe (crédito, pedidos)
-- **Produtos** — catálogo com estoque/preço e detalhe
-- **Vendas** — pedidos com status e itens
-- **Financeiro** — contas a receber/pagar e títulos
+- **Painel** — indicadores ao vivo (faturamento, vendas, clientes, estoque), gráfico e resumo financeiro
+- **Clientes** — busca por nome/CPF/CNPJ, criar, editar, excluir
+- **Produtos** — busca, preço de venda, estoque, flag de estoque baixo, criar/editar
+- **Vendas** — pedidos com itens, subtotal/total e alteração de status
+- **Financeiro** — a receber, a pagar, atrasados, pendentes e baixa de pagamento
 
 ## Como executar
 

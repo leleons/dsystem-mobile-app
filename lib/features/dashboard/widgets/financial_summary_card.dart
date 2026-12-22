@@ -34,6 +34,8 @@ class FinancialSummaryCard extends StatelessWidget {
             snapshot.overdueAmount,
             AppColors.danger,
           ),
+          const SizedBox(height: 10),
+          _row('Pendentes', snapshot.pendingAmount, AppColors.info),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Divider(),
