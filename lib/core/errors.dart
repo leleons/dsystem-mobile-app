@@ -9,6 +9,15 @@ class ErpException implements Exception {
   String toString() => message;
 }
 
+/// Mensagem para snackbar e banner.
+String messageForUser(
+  Object error, [
+  String fallback = 'Não foi possível concluir a operação.',
+]) {
+  if (error is! ErpException) return fallback;
+  return _publicMessage(error.message) ?? fallback;
+}
+
 class ApiException extends ErpException {
   ApiException(super.message, {super.statusCode, super.code});
 
@@ -49,7 +58,7 @@ class ApiException extends ErpException {
         code: 'server_error',
       ),
       _ => ApiException(
-        extracted ?? 'Falha na comunicação ($status).',
+        extracted ?? 'Falha na comunicação.',
         statusCode: status,
         code: 'http_error',
       ),
@@ -57,12 +66,37 @@ class ApiException extends ErpException {
   }
 
   static String? _messageFromBody(dynamic body) {
-    if (body is Map && body['message'] is String) {
-      return body['message'] as String;
-    }
-    if (body is String && body.trim().isNotEmpty) return body;
-    return null;
+    if (body is! Map) return null;
+    final raw = body['message'];
+    if (raw is! String) return null;
+    return _publicMessage(raw);
   }
+}
+
+String? _publicMessage(String raw) {
+  final message = raw.trim();
+  if (message.isEmpty) return null;
+  if (_leaksSecret(message)) return null;
+  if (message.length > 160) return '${message.substring(0, 160)}…';
+  return message;
+}
+
+bool _leaksSecret(String message) {
+  final lower = message.toLowerCase();
+  if (lower.contains('bearer ') ||
+      lower.contains('authorization') ||
+      lower.contains('accesstoken') ||
+      lower.contains('password') ||
+      lower.contains('senha:')) {
+    return true;
+  }
+  if (RegExp(r'mock\.[0-9a-f]{6,}', caseSensitive: false).hasMatch(message)) {
+    return true;
+  }
+  if (RegExp(r'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}').hasMatch(message)) {
+    return true;
+  }
+  return false;
 }
 
 class UnauthorizedException extends ApiException {

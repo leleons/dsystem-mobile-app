@@ -218,7 +218,10 @@ void main() {
     final hint = await memory.read('dsystem.session.hint.v1');
     expect(cache, isNot(contains('demo123')));
     expect(cache, isNot(contains('"password"')));
+    expect(cache, isNot(contains('accessToken')));
     expect(hint, isNot(contains('demo123')));
     expect(hint, isNot(contains('password')));
+    expect(hint, isNot(contains('accessToken')));
+    expect(hint, isNot(contains('mock.')));
   });
 }

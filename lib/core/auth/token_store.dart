@@ -1,6 +1,6 @@
 import 'access_token.dart';
 
-/// Token só em memória. Não vai pra disco, log nem UI.
+/// Bearer da sessão. Só vive em memória.
 class TokenStore {
   AccessToken? _token;
 

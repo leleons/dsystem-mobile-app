@@ -67,7 +67,7 @@ class ProductService {
       );
       final created = await _erp.productsRepo.create(product);
       _erp.replaceProducts([..._erp.productList, created]);
-      await _erp.persistCache();
+      await _erp.saveAndPush();
       return created;
     });
   }
@@ -116,7 +116,7 @@ class ProductService {
         for (final product in _erp.productList)
           if (product.id == id) saved else product,
       ]);
-      await _erp.persistCache();
+      await _erp.saveAndPush();
       return saved;
     });
   }
@@ -140,7 +140,7 @@ class ProductService {
         for (final product in _erp.productList)
           if (product.id != id) product,
       ]);
-      await _erp.persistCache();
+      await _erp.saveAndPush();
     });
   }
 

@@ -102,7 +102,7 @@ class SaleService {
       if (status == SaleStatus.billed || status == SaleStatus.delivered) {
         await _ensureReceivable(created);
       }
-      await _erp.persistCache();
+      await _erp.saveAndPush();
       return created;
     });
   }
@@ -129,7 +129,7 @@ class SaleService {
         for (final sale in _erp.saleList)
           if (sale.id == id) saved else sale,
       ]);
-      await _erp.persistCache();
+      await _erp.saveAndPush();
       return saved;
     });
   }

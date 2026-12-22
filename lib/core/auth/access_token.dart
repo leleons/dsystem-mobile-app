@@ -6,7 +6,6 @@ class AccessToken {
 
   bool isExpired([DateTime? now]) => (now ?? DateTime.now()).isAfter(expiresAt);
 
-  /// Não imprime o token.
   @override
-  String toString() => 'AccessToken(redacted)';
+  String toString() => 'AccessToken(*)';
 }

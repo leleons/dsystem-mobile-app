@@ -32,7 +32,7 @@ class ErpController extends ChangeNotifier {
     required AppHttpClient http,
     LocalPersistence? persistence,
     DateTime Function()? clock,
-    this.hydrateRemote,
+    this.seedMock,
     this.onUnauthorized,
   }) : http = http,
        persistence = persistence ?? MemoryPersistence(),
@@ -54,7 +54,7 @@ class ErpController extends ChangeNotifier {
   final AppHttpClient http;
   final LocalPersistence persistence;
   final DateTime Function() clock;
-  final void Function(ErpSnapshot snapshot)? hydrateRemote;
+  final void Function(ErpSnapshot snapshot)? seedMock;
   final void Function()? onUnauthorized;
 
   late final CustomerRepository customersRepo;
@@ -139,7 +139,7 @@ class ErpController extends ChangeNotifier {
     }
     finance.refreshOverdueStatuses();
     _recalculateBalances();
-    hydrateRemote?.call(currentSnapshot);
+    seedMock?.call(currentSnapshot);
     _loaded = true;
     notifyListeners();
     await _saveLocal();
@@ -149,7 +149,7 @@ class ErpController extends ChangeNotifier {
     _seed();
     finance.refreshOverdueStatuses();
     _recalculateBalances();
-    hydrateRemote?.call(currentSnapshot);
+    seedMock?.call(currentSnapshot);
     notifyListeners();
     await _saveLocal();
   }
@@ -194,7 +194,7 @@ class ErpController extends ChangeNotifier {
       onUnauthorized?.call();
       rethrow;
     } on ErpException catch (error) {
-      _error = error.message;
+      _error = messageForUser(error);
       rethrow;
     } catch (error) {
       _error = 'Não foi possível concluir a operação.';
@@ -207,8 +207,8 @@ class ErpController extends ChangeNotifier {
 
   Future<void> saveLocal() => _saveLocal();
 
-  Future<void> persistCache() async {
-    finishLocalMutation();
+  Future<void> saveAndPush() async {
+    refreshDerived();
     await _saveLocal();
     await sync.push(currentSnapshot);
   }
@@ -218,7 +218,7 @@ class ErpController extends ChangeNotifier {
   void replaceSales(List<Sale> value) => _sales = value;
   void replaceFinance(List<FinancialEntry> value) => _finance = value;
 
-  void finishLocalMutation() {
+  void refreshDerived() {
     finance.refreshOverdueStatuses();
     _recalculateBalances();
   }

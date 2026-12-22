@@ -70,9 +70,10 @@ class SessionController extends ChangeNotifier {
     } catch (error) {
       tokens.clear();
       _session = null;
-      _error = error is ErpException
-          ? error.message
-          : 'Não foi possível autenticar. Tente novamente.';
+      _error = messageForUser(
+        error,
+        'Não foi possível autenticar. Tente novamente.',
+      );
       rethrow;
     } finally {
       _busy = false;

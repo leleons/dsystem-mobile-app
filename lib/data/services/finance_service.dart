@@ -39,7 +39,7 @@ class FinanceService {
         for (final entry in _erp.financeList)
           if (entry.id == id) saved else entry,
       ]);
-      await _erp.persistCache();
+      await _erp.saveAndPush();
       return saved;
     });
   }

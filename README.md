@@ -4,6 +4,8 @@ App Flutter complementar ao DSystem ERP. Interface em português (pt-BR).
 
 Ainda não há integração com o ERP de verdade. O HTTP atual é um mock em memória; quando a API existir, o ponto de troca é `lib/core/api/api_config.dart` (`useMock`, `baseUrl` e os paths em `ApiEndpoints`).
 
+Documentação da arquitetura, telas e API simulada: [docs/arquitetura.md](docs/arquitetura.md).
+
 ## Como rodar
 
 Flutter 3.14+ (veja o SDK no `pubspec.yaml`).

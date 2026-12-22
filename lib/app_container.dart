@@ -66,7 +66,7 @@ class AppContainer {
       http: http,
       persistence: persistence,
       clock: clock,
-      hydrateRemote: config.useMock ? backend.hydrate : null,
+      seedMock: config.useMock ? backend.loadSnapshot : null,
       onUnauthorized: () {
         session.logout();
       },

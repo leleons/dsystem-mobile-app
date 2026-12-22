@@ -14,10 +14,7 @@ void showErpMessage(BuildContext context, String message) {
 }
 
 void showErpError(BuildContext context, Object error) {
-  final message = error is ErpException
-      ? error.message
-      : 'Não foi possível concluir a operação.';
-  showErpMessage(context, message);
+  showErpMessage(context, messageForUser(error));
 }
 
 Future<bool> confirmAction(

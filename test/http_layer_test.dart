@@ -1,7 +1,9 @@
 import 'package:dsystem_mobile/app_container.dart';
 import 'package:dsystem_mobile/core/api/api_config.dart';
 import 'package:dsystem_mobile/core/api/http_client.dart';
+import 'package:dsystem_mobile/core/api/live_http_client.dart';
 import 'package:dsystem_mobile/core/auth/access_token.dart';
+import 'package:dsystem_mobile/core/auth/token_store.dart';
 import 'package:dsystem_mobile/core/errors.dart';
 import 'package:dsystem_mobile/data/models/customer.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,8 +49,9 @@ void main() {
         value: app.tokens.bearer!,
         expiresAt: DateTime(2026, 12, 23),
       ).toString(),
-      'AccessToken(redacted)',
+      'AccessToken(*)',
     );
+    expect(app.tokens.toString(), isNot(contains(app.tokens.bearer)));
   });
 
   test('GET customers without token returns 401', () async {
@@ -114,5 +117,49 @@ void main() {
         isA<ApiException>().having((e) => e.statusCode, 'status', 500),
       ),
     );
+  });
+
+  test('error mapper does not surface tokens or raw bodies', () {
+    expect(
+      () => throwIfNotOk(
+        const ApiResponse(statusCode: 401, data: 'Bearer mock.deadbeef12'),
+      ),
+      throwsA(
+        isA<UnauthorizedException>().having(
+          (error) => error.message,
+          'message',
+          allOf(
+            isNot(contains('mock.deadbeef12')),
+            isNot(contains('Bearer')),
+          ),
+        ),
+      ),
+    );
+    expect(
+      () => throwIfNotOk(
+        const ApiResponse(
+          statusCode: 400,
+          data: {'message': 'falhou com mock.abc123dead'},
+        ),
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.message,
+          'message',
+          isNot(contains('mock.abc123dead')),
+        ),
+      ),
+    );
+  });
+
+  test('live client refuses cleartext HTTP', () async {
+    final client = LiveHttpClient(
+      config: const ApiConfig(
+        useMock: false,
+        baseUrl: 'http://erp.invalid/api',
+      ),
+      tokenStore: TokenStore(),
+    );
+    await expectLater(client.get('/x'), throwsA(isA<NetworkException>()));
   });
 }

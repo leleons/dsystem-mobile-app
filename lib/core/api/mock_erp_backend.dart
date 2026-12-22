@@ -25,7 +25,7 @@ class MockErpBackend {
   List<Sale> sales = [];
   List<FinancialEntry> finance = [];
 
-  void hydrate(ErpSnapshot snapshot) {
+  void loadSnapshot(ErpSnapshot snapshot) {
     customers = [for (final item in snapshot.customers) item];
     products = [for (final item in snapshot.products) item];
     sales = [for (final item in snapshot.sales) item];
@@ -54,7 +54,7 @@ class MockErpBackend {
     if (token == null || !_tokens.contains(token)) {
       return const ApiResponse(
         statusCode: 401,
-        data: {'message': 'Token ausente ou inválido.'},
+        data: {'message': 'Sessão expirada. Entre novamente.'},
       );
     }
 
@@ -68,7 +68,7 @@ class MockErpBackend {
         return ApiResponse(statusCode: 200, data: snapshot.toJson());
       }
       if (verb == 'PUT') {
-        hydrate(ErpSnapshot.fromJson(_asMap(body)));
+        loadSnapshot(ErpSnapshot.fromJson(_asMap(body)));
         return ApiResponse(statusCode: 200, data: snapshot.toJson());
       }
     }

@@ -66,7 +66,7 @@ class CustomerService {
       );
       final created = await _erp.customersRepo.create(customer);
       _erp.replaceCustomers([..._erp.customerList, created]);
-      await _erp.persistCache();
+      await _erp.saveAndPush();
       return created;
     });
   }
@@ -115,7 +115,7 @@ class CustomerService {
         for (final customer in _erp.customerList)
           if (customer.id == id) saved else customer,
       ]);
-      await _erp.persistCache();
+      await _erp.saveAndPush();
       return saved;
     });
   }
@@ -138,7 +138,7 @@ class CustomerService {
         for (final customer in _erp.customerList)
           if (customer.id != id) customer,
       ]);
-      await _erp.persistCache();
+      await _erp.saveAndPush();
     });
   }
 

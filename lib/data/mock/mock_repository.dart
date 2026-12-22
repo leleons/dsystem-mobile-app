@@ -7,7 +7,7 @@ import 'mock_finance.dart';
 import 'mock_products.dart';
 import 'mock_sales.dart';
 
-/// Dados iniciais da primeira execução.
+/// Semente usada na primeira abertura.
 class MockRepository {
   MockRepository._();
   static final MockRepository instance = MockRepository._();

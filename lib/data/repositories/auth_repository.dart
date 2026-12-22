@@ -9,6 +9,9 @@ class AuthResult {
 
   final Session session;
   final AccessToken token;
+
+  @override
+  String toString() => 'AuthResult(${session.email})';
 }
 
 class AuthRepository {

@@ -46,3 +46,13 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Credenciais e arquivos de ambiente
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+google-services.json
+GoogleService-Info.plist

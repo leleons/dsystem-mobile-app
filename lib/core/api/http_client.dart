@@ -9,7 +9,7 @@ class ApiResponse {
   bool get isOk => statusCode >= 200 && statusCode < 300;
 }
 
-/// Cliente HTTP do app. Hoje é [MockHttpClient]; [LiveHttpClient] entra depois.
+/// Porta HTTP do app. O mock é o padrão.
 abstract class AppHttpClient {
   Future<ApiResponse> get(String path);
   Future<ApiResponse> post(String path, {Object? body});

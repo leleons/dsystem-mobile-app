@@ -66,6 +66,25 @@ void main() {
     expect(find.text('Financeiro'), findsWidgets);
   });
 
+  testWidgets('logout returns to login and hides the shell', (tester) async {
+    final app = await testApp(loggedIn: true);
+    await tester.pumpWidget(
+      DSystemApp(sessionController: app.session, erp: app.erp),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Faturamento do mês'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Sair'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sair'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Entrar'), findsOneWidget);
+    expect(find.text('Faturamento do mês'), findsNothing);
+    expect(app.session.isLoggedIn, isFalse);
+    expect(app.tokens.hasToken, isFalse);
+  });
+
   testWidgets('unauthenticated session stays on login', (tester) async {
     final app = await testApp();
     await tester.pumpWidget(

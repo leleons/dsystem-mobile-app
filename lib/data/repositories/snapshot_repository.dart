@@ -2,7 +2,7 @@ import '../../core/api/api_config.dart';
 import '../../core/api/http_client.dart';
 import '../models/erp_snapshot.dart';
 
-/// Snapshot completo (GET/PUT). Usado no sync.
+/// GET/PUT do snapshot inteiro.
 class SnapshotRepository {
   SnapshotRepository(this._http);
 

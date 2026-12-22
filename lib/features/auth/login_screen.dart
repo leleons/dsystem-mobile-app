@@ -51,6 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _password.text,
         companyId: _company.text,
       );
+      _password.clear();
     } catch (error) {
       if (mounted) showErpError(context, error);
     } finally {

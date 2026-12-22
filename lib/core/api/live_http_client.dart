@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -8,7 +7,7 @@ import '../errors.dart';
 import 'api_config.dart';
 import 'http_client.dart';
 
-/// HTTP de verdade. Só entra com `useMock: false`.
+/// Cliente HTTP real. Só é usado com `useMock: false`.
 class LiveHttpClient implements AppHttpClient {
   LiveHttpClient({
     required this.config,
@@ -38,6 +37,10 @@ class LiveHttpClient implements AppHttpClient {
 
   Future<ApiResponse> _send(String method, String path, {Object? body}) async {
     final uri = Uri.parse('${config.baseUrl}$path');
+    if (uri.scheme.toLowerCase() != 'https') {
+      throw NetworkException('Conexão insegura recusada. Use HTTPS.');
+    }
+
     final headers = jsonHeaders(token: tokenStore.bearer);
     final encoded = body == null ? null : jsonEncode(body);
     try {
@@ -46,8 +49,10 @@ class LiveHttpClient implements AppHttpClient {
         ..body = encoded ?? '';
       final streamed = await _inner.send(request);
       final raw = await http.Response.fromStream(streamed);
-      final data = _decode(raw.body);
-      final response = ApiResponse(statusCode: raw.statusCode, data: data);
+      final response = ApiResponse(
+        statusCode: raw.statusCode,
+        data: _decode(raw.body),
+      );
       if (response.statusCode == 401 &&
           path != ApiEndpoints.authLogin &&
           path != ApiEndpoints.authLogout) {
@@ -55,8 +60,6 @@ class LiveHttpClient implements AppHttpClient {
         onUnauthorized?.call();
       }
       return response;
-    } on SocketException {
-      throw NetworkException();
     } on http.ClientException {
       throw NetworkException();
     }
@@ -67,7 +70,7 @@ class LiveHttpClient implements AppHttpClient {
     try {
       return jsonDecode(body);
     } catch (_) {
-      return body;
+      return null;
     }
   }
 }

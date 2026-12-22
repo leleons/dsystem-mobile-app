@@ -8,7 +8,7 @@ class SyncResult {
   final bool pushed;
 }
 
-/// Sync com o ERP (pull/push). Hoje só vai e volta no mock.
+/// Ponto único de pull/push. No mock só ecoa o snapshot.
 class SyncService {
   SyncService(this._repository);
 
